@@ -1,0 +1,69 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tutorial SSH Server Mioku</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#1f1f1e;--mut:#73726c;--code:#f5f4f1;--line:#e3e1da}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1f1e;--fg:#ecebe6;--mut:#a3a199;--code:#2a2a28;--line:#3d3c38}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,sans-serif}
+main{max-width:44rem;margin:auto;padding:2.5rem 1.25rem 4rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .5rem}h2{font-size:1.45rem;line-height:1.3;margin:2.4rem 0 .6rem}h3{font-size:1.15rem;margin:1.6rem 0 .4rem}
+.s{color:var(--mut);font-size:.9rem}
+code{font-family:ui-monospace,monospace;font-size:.9em;background:var(--code);border-radius:4px;padding:.1em .3em;overflow-wrap:anywhere}
+.c{position:relative;background:var(--code);border-radius:8px;margin:.6rem 0 1.1rem;padding:2.4rem 1rem .9rem}
+pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 ui-monospace,monospace}
+button{position:absolute;top:.4rem;right:.4rem;background:var(--bg);color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:.15rem .7rem;font:inherit;font-size:.8rem;cursor:pointer}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid var(--line);padding:.5rem .7rem;text-align:left;vertical-align:top}th{background:var(--code)}
+</style></head><body><main><h1>Tutorial SSH ke Server Mioku (Tanpa Domain)</h1><p class="s">31 Desember 2026</p><p>Panduan SSH ke server Mioku (Alpine, Ubuntu, atau Debian) memakai Cloudflare Quick Tunnel, tanpa domain dan akun. Pilih perintah sesuai sistem yang dipakai.</p>
+<h2>A. Di console panel (server)</h2>
+<p>Cek dulu OS server di baris <b>Sistem</b> atau <b>Distro</b> pada panel info.</p>
+<h3>1. Pasang Dropbear</h3>
+<p>Server Alpine:</p>
+<div class="c"><pre>apk add dropbear</pre><button type="button">Salin</button></div>
+<p>Server Ubuntu atau Debian:</p>
+<div class="c"><pre>apt update
+apt install -y dropbear-bin</pre><button type="button">Salin</button></div>
+<h3>2. Lanjutan (sama untuk semua OS)</h3>
+<p>Buat password. Ganti <code>PasswordKamu</code> dengan password sendiri yang panjang:</p>
+<div class="c"><pre>echo &#x27;root:PasswordKamu&#x27; | chpasswd</pre><button type="button">Salin</button></div>
+<p>Jalankan Dropbear:</p>
+<div class="c"><pre>mkdir -p /etc/dropbear
+dropbear -R -E -p $SERVER_PORT</pre><button type="button">Salin</button></div>
+<p>Pasang cloudflared. Setelah menunya muncul, ketik <code>0</code> untuk kembali:</p>
+<div class="c"><pre>tools cloudflared</pre><button type="button">Salin</button></div>
+<p>Jalankan tunnel:</p>
+<div class="c"><pre>nohup cloudflared tunnel --url ssh://localhost:$SERVER_PORT &gt; /tmp/ssh.log 2&gt;&amp;1 &amp;</pre><button type="button">Salin</button></div>
+<p>Tunggu sekitar 10 detik, lalu ambil alamatnya:</p>
+<div class="c"><pre>grep trycloudflare.com /tmp/ssh.log</pre><button type="button">Salin</button></div>
+<p>Catat alamat seperti <code>nama-acak.trycloudflare.com</code>, tanpa <code>https://</code>.</p>
+<h2>B. Di HP atau komputer kamu</h2>
+<p>Pilih <b>satu</b> saja. Cukup dipasang sekali.</p>
+<h3>Termux biasa (pkg)</h3>
+<div class="c"><pre>pkg update
+pkg install openssh cloudflared</pre><button type="button">Salin</button></div>
+<h3>Ubuntu atau Debian (apt)</h3>
+<p>Kalau bukan root, tambahkan <code>sudo</code> di depan setiap perintah.</p>
+<div class="c"><pre>apt update
+apt install -y openssh-client wget ca-certificates
+wget -O /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$(dpkg --print-architecture)
+chmod +x /usr/local/bin/cloudflared</pre><button type="button">Salin</button></div>
+<h3>Alpine (apk)</h3>
+<p>Untuk HP 64-bit. Di komputer biasa, ganti <code>arm64</code> dengan <code>amd64</code>.</p>
+<div class="c"><pre>apk add openssh-client wget ca-certificates
+wget -O /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64
+chmod +x /usr/local/bin/cloudflared</pre><button type="button">Salin</button></div>
+<h2>C. Sambungkan</h2>
+<p>Ganti <code>nama-acak</code> dengan alamatmu.</p>
+<div class="c"><pre>ssh -o ProxyCommand=&quot;cloudflared access ssh --hostname %h&quot; root@nama-acak.trycloudflare.com</pre><button type="button">Salin</button></div>
+<p>Ketik <code>yes</code> kalau ditanya, lalu masukkan password (tidak terlihat saat diketik). Kalau muncul <code>root@mioku</code>, berarti berhasil. Ketik <code>exit</code> untuk keluar.</p>
+<h2>D. Setelah server restart</h2>
+<p>Jalankan lagi Dropbear, tunnel, dan <code>grep</code> di bagian A. Alamatnya akan berubah.</p>
+<h2>E. Kalau ada error</h2>
+<table><tr><th>Pesan</th><th>Solusi</th></tr><tr><td><code>pkg: not found</code></td><td>Kamu di Ubuntu, Debian, atau Alpine. Pakai apt atau apk.</td></tr><tr><td><code>cloudflared: not found</code></td><td>Ulangi pemasangan cloudflared.</td></tr><tr><td><code>Permission denied</code></td><td>Password salah. Buat ulang di console panel.</td></tr><tr><td><code>Alamat tidak bisa dibuka</code></td><td>Jalankan ulang tunnel dan pakai alamat baru.</td></tr></table>
+<h2>F. Keamanan</h2>
+<ul><li>Jangan bagikan screenshot yang menampilkan password atau token.</li><li>Setiap orang memakai server dan password masing-masing.</li><li>Kalau SSH tidak dipakai, matikan di console panel.</li></ul>
+<div class="c"><pre>kill $(pidof cloudflared dropbear)</pre><button type="button">Salin</button></div>
+</main><script>
+document.querySelectorAll('button').forEach(function(t){t.onclick=function(){
+var s=t.previousElementSibling.textContent;
+function ok(){t.textContent='Tersalin';setTimeout(function(){t.textContent='Salin'},1500)}
+function old(){var a=document.createElement('textarea');a.value=s;document.body.appendChild(a);a.select();if(document.execCommand('copy'))ok();a.remove()}
+navigator.clipboard?navigator.clipboard.writeText(s).then(ok,old):old()}})
+</script></body></html>
